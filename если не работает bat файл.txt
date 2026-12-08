@@ -1,0 +1,2 @@
+cd /d S:\И-206а\Антонов\gg
+python messenger.py
