@@ -1,0 +1,2123 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мессенджер</title>
+<link rel="icon" id="favicon" href="data:,">
+<style>
+  :root { --bg:#0f172a; --panel:#1e293b; --panel2:#172033; --line:#334155;
+          --text:#e2e8f0; --muted:#94a3b8; --accent:#2563eb; --accent2:#1d4ed8;
+          --mine:#1d4ed8; --ok:#22c55e; --warn:#fbbf24; --danger:#fca5a5; }
+  body.light { --bg:#f1f5f9; --panel:#fff; --panel2:#f8fafc; --line:#cbd5e1;
+               --text:#0f172a; --muted:#64748b; --accent:#2563eb; --accent2:#1d4ed8;
+               --mine:#bfdbfe; }
+  * { box-sizing: border-box; }
+  html, body { height:100%; margin:0; }
+  body { font-family:"Segoe UI",Arial,sans-serif; background:var(--bg); color:var(--text);
+         display:flex; overflow:hidden; }
+  button.primary { padding:8px 14px; border:0; border-radius:8px; background:var(--accent);
+                   color:#fff; font-size:14px; font-weight:600; cursor:pointer; }
+  button.primary:hover { background:var(--accent2); }
+  button.ghost { background:transparent; border:1px solid var(--line); color:var(--text);
+                 padding:6px 10px; border-radius:6px; cursor:pointer; font-size:13px; }
+  button.ghost:hover { background:rgba(255,255,255,.05); }
+  button.danger { background:transparent; border:1px solid #7f1d1d; color:var(--danger);
+                  padding:6px 10px; border-radius:6px; cursor:pointer; font-size:13px; }
+  button.danger:hover { background:rgba(127,29,29,.2); }
+  input, textarea, select { background:var(--bg); color:var(--text); border:1px solid var(--line);
+                            border-radius:6px; padding:8px 10px; font-size:14px; outline:none; }
+
+  #app { display:flex; width:100%; height:100%; }
+  #sidebar { width:300px; background:var(--panel); border-right:1px solid var(--line);
+             display:flex; flex-direction:column; flex-shrink:0; }
+  body.sidebar-collapsed #sidebar { display:none; }
+  #main { flex:1; display:flex; flex-direction:column; min-width:0; }
+
+  .sb-head { display:flex; align-items:center; gap:8px; padding:12px; border-bottom:1px solid var(--line); }
+  .sb-avatar { width:32px; height:32px; border-radius:50%; object-fit:cover;
+               background:var(--accent); color:#fff; display:flex; align-items:center;
+               justify-content:center; font-weight:700; font-size:14px; flex-shrink:0; overflow:hidden; cursor:pointer;}
+  .sb-head .name { font-weight:600; font-size:14px; flex:1; overflow:hidden;
+                   white-space:nowrap; text-overflow:ellipsis; cursor:pointer;}
+  .sb-head .name:hover { text-decoration: underline; }
+  .sb-head .sub { font-size:11px; color:var(--muted); font-weight:400; }
+  .sb-actions { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;
+                padding:8px 12px; border-bottom:1px solid var(--line); }
+  #roomList { flex:1; overflow-y:auto; }
+  
+  .room-item { padding:10px 12px; border-bottom:1px solid var(--line); cursor:pointer;
+               display:flex; gap:8px; align-items:flex-start; transition: background 0.1s; }
+  .room-item:hover { background:rgba(255,255,255,.04); }
+  .room-item.active { background:rgba(37,99,235,.15); border-left:3px solid var(--accent);
+                      padding-left:9px; }
+  .room-item .ic { font-size:18px; flex-shrink:0; margin-top:1px; }
+  .room-item .body { flex:1; min-width:0; }
+  .room-item .title { font-weight:600; font-size:13px; overflow:hidden;
+                      white-space:nowrap; text-overflow:ellipsis; }
+  .room-item .preview { font-size:11px; color:var(--muted); overflow:hidden;
+                        white-space:nowrap; text-overflow:ellipsis; margin-top:2px; }
+  .room-item .unread { background:var(--accent); color:#fff; border-radius:10px;
+                       padding:1px 7px; font-size:11px; font-weight:700; margin-left:4px; }
+
+  #topbar { padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line);
+            display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:14px; }
+  #topbar #roomTitle { font-weight:700; }
+  #topbar .badge { font-size:11px; padding:2px 6px; border-radius:6px;
+                   background:rgba(37,99,235,.15); color:var(--accent); font-weight:700; }
+  #topbar .badge.channel { background:rgba(251,191,36,.15); color:var(--warn); }
+  #topbar .badge.dm { background:rgba(34,197,94,.15); color:var(--ok); }
+  #topbar .spacer { flex:1; }
+  #online { color:var(--muted); font-size:12px; cursor:pointer; padding:4px 8px; border-radius:6px; }
+  #online:hover { background:rgba(255,255,255,.05); }
+
+  #pinned { display:none; padding:6px 16px; font-size:12px; color:var(--warn);
+            background:rgba(251,191,36,.07); border-bottom:1px solid var(--line); }
+  #pinned .item { margin:2px 0; }
+  #pinned a { color:var(--warn); cursor:pointer; margin-left:6px; }
+
+  #log { flex:1; overflow-y:auto; padding:16px; position:relative; }
+  #empty { color:var(--muted); text-align:center; padding:40px; }
+  .date-sep { text-align:center; margin:14px 0; font-size:11px; color:var(--muted); }
+  .unread-sep { text-align:center; margin:14px 0; font-size:11px; color:var(--accent);
+                font-weight:600; }
+  .unread-sep::before, .unread-sep::after { content:"───"; margin:0 8px; color:var(--accent); }
+  .msg { margin:0 0 8px; max-width:75%; padding:8px 12px; border-radius:10px;
+         background:var(--panel); line-height:1.35; word-wrap:break-word; position:relative; }
+  .msg.grouped { margin-top:-6px; }
+  .msg.grouped .meta { display:none; }
+  .msg.mine { margin-left:auto; background:var(--mine); }
+  .msg.deleted { opacity:.5; font-style:italic; }
+  .msg.highlight { animation: hl 2s ease-out; }
+  @keyframes hl { 0% { background: var(--accent); } 100% { background: inherit; } }
+  .msg .meta { font-size:11px; color:var(--muted); margin-bottom:3px;
+               display:flex; gap:6px; align-items:center; }
+  .msg .meta b { color:var(--text); cursor:pointer; }
+  .msg .meta b:hover { text-decoration:underline; }
+  .msg .presence-dot { width:8px; height:8px; border-radius:50%; background:#64748b;
+                       display:inline-block; }
+  .msg .presence-dot.on { background:var(--ok); box-shadow:0 0 6px var(--ok); }
+  .msg .quote { border-left:3px solid var(--accent); padding:2px 8px; margin:4px 0;
+                font-size:12px; color:var(--muted); background:rgba(0,0,0,.1); border-radius:4px; }
+  
+  .msg .text { font-size:14px; white-space:pre-wrap; word-break: break-word; overflow-wrap: break-word; }
+  
+  /* Code Block Highlighting */
+  .msg .text pre.code-block {
+    background: #0d1117;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 10px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 13px;
+    line-height: 1.4;
+    margin: 6px 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: break-word;
+    color: #c9d1d9;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .hl-keyword { color: #ff7b72; }
+  .hl-string { color: #a5d6ff; }
+  .hl-number { color: #79c0ff; }
+  .hl-comment { color: #8b949e; font-style: italic; }
+  .hl-var { color: #ffa657; }
+  .hl-func { color: #d2a8ff; }
+  .hl-tag { color: #7ee787; }
+  .hl-attr { color: #79c0ff; }
+  .hl-prop { color: #79c0ff; }
+
+  .msg .text code { background:rgba(0,0,0,.25); padding:1px 4px; border-radius:4px; font-family:monospace; }
+  .msg .text a { color:#93c5fd; }
+  .msg .text img.cemoji { height:28px; vertical-align:middle; display:inline; margin:0 2px; }
+  .msg .mention { color:var(--warn); font-weight:600; }
+  .msg .mention-all { background:rgba(251,191,36,.2); padding:0 4px; border-radius:4px;
+                      color:var(--warn); font-weight:700; }
+                      
+  .msg .actions { position: absolute; top: -18px; right: 6px; display: none; gap: 2px;
+                  background: var(--panel2); border: 1px solid var(--line);
+                  border-radius: 20px; padding: 2px 4px; z-index: 3;
+                  box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+  .msg:hover .actions { display: flex; }
+  .msg .actions button { background: transparent; border: 0; color: var(--text); cursor: pointer;
+                         font-size: 14px; padding: 2px 6px; border-radius: 12px; }
+  .msg .actions button:hover { background: rgba(255,255,255,.1); }
+
+  .msg .quick-reactions { display: none; position: absolute; top: -18px; right: 112px;
+                          background: var(--panel2); border: 1px solid var(--line);
+                          border-radius: 20px; padding: 2px 4px; gap: 2px; z-index: 2;
+                          box-shadow: 0 2px 8px rgba(0,0,0,.3); white-space: nowrap; }
+  .msg:hover .quick-reactions { display: flex; }
+  .msg .quick-reactions .qr { cursor:pointer; font-size:14px; padding:2px 4px; border-radius:12px;
+                              display:inline-flex; align-items:center; }
+  .msg .quick-reactions .qr:hover { background:rgba(255,255,255,.1); }
+  .msg .quick-reactions img { height:20px; vertical-align:middle; }
+  .msg .reactions { margin-top:5px; display:flex; gap:5px; flex-wrap:wrap; }
+  .msg .reactions span { background:rgba(255,255,255,.1); padding:1px 6px; border-radius:10px;
+                         font-size:12px; cursor:pointer; display:inline-flex;
+                         align-items:center; gap:3px; }
+  .msg .reactions span.mine { background:rgba(37,99,235,.4); border:1px solid var(--accent); }
+  .msg .reactions img { height:20px; vertical-align:middle; }
+  .msg .seen { font-size:10px; color:var(--muted); margin-top:4px; text-align:right; cursor:help; }
+  .msg img.attach { max-width:260px; max-height:200px; border-radius:6px;
+                    margin-top:4px; display:block; cursor:zoom-in; }
+  .msg img.sticker { width:120px; height:120px; object-fit:contain; display:block; }
+  .msg .file { display:flex; gap:8px; align-items:center; }
+  .msg .file a { color:#93c5fd; }
+  .msg .poll { margin-top:6px; }
+  .msg .poll .opt { padding:4px 8px; border:1px solid var(--line); border-radius:6px;
+                    margin:3px 0; cursor:pointer; font-size:13px; }
+  .msg .poll .opt b { color:var(--accent); }
+  .msg .forwarded { font-size:11px; color:var(--muted); margin-bottom:3px; font-style:italic; }
+
+  #typing { padding:0 16px 4px; font-size:12px; color:var(--muted); height:16px; }
+  #replyBar { display:none; padding:4px 16px; font-size:12px; color:var(--muted);
+              background:rgba(37,99,235,.1); border-top:1px solid var(--line); }
+  #replyBar b { color:var(--accent); }
+  #replyBar button { margin-left:8px; background:transparent; border:0;
+                     color:var(--muted); cursor:pointer; }
+  #composer { padding:10px 16px; background:var(--panel); border-top:1px solid var(--line);
+              display:flex; gap:6px; align-items:center; }
+  #input { flex:1; padding:10px 12px; border-radius:8px; border:1px solid var(--line);
+           background:var(--bg); color:var(--text); font-size:14px; outline:none; }
+  #composer.disabled { opacity:.6; }
+  #composer.disabled #input { cursor:not-allowed; }
+
+  #login { position:fixed; inset:0; background:rgba(0,0,0,.75); display:flex;
+           align-items:center; justify-content:center; z-index:200; }
+  #login .card { background:var(--panel); padding:28px; border-radius:12px; width:360px;
+                 display:flex; flex-direction:column; gap:10px; }
+  #login .tabs { display:flex; gap:8px; margin-bottom:6px; }
+  #login .tabs button { flex:1; }
+  #login .tabs button.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+  #login .err { color:var(--danger); font-size:12px; min-height:14px; }
+
+  .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.6); display:flex;
+              align-items:center; justify-content:center; z-index:180; }
+  .modal { background:var(--panel); border-radius:12px; padding:20px; width:420px;
+           max-width:92vw; max-height:90vh; overflow:auto; display:flex;
+           flex-direction:column; gap:10px; }
+  .modal h3 { margin:0 0 6px; font-size:16px; }
+  .modal label { font-size:12px; color:var(--muted); }
+  .modal .row { display:flex; gap:8px; align-items:center; }
+  .modal .row > * { flex:1; }
+  .modal .actions { display:flex; gap:8px; justify-content:flex-end; margin-top:8px; }
+  .modal .hint { font-size:11px; color:var(--muted); }
+  .modal .chip { display:inline-flex; align-items:center; gap:6px; padding:4px 10px;
+                 background:rgba(255,255,255,.06); border-radius:20px; font-size:13px; margin:3px 3px 0 0; }
+  .modal .chip button { background:transparent; border:0; color:var(--muted); cursor:pointer;
+                        font-size:14px; padding:0; line-height:1; }
+  .modal .cb-row { display:flex; align-items:center; gap:8px; cursor:pointer; user-select:none; }
+  .modal .cb-row input { width:16px; height:16px; cursor:pointer; }
+
+  .user-row { display:flex; gap:10px; align-items:center; padding:8px; border-radius:6px; }
+  .user-row:hover { background:rgba(255,255,255,.05); }
+  .user-row .sub { font-size:11px; color:var(--muted); }
+
+  #emoji, #stickerPanel { position:fixed; bottom:80px; right:20px; background:var(--panel);
+                          border:1px solid var(--line); border-radius:8px; padding:8px;
+                          display:none; z-index:30; box-shadow:0 4px 20px rgba(0,0,0,.4); }
+  #emoji { grid-template-columns:repeat(8, 32px); gap:2px; max-height:300px; overflow-y:auto; }
+  #emoji span { cursor:pointer; font-size:20px; text-align:center; line-height:32px;
+                border-radius:6px; }
+  #emoji span:hover { background:rgba(255,255,255,.1); }
+  #emoji span img { width:24px; height:24px; vertical-align:middle; }
+  #emoji .divider { grid-column: 1 / -1; font-size:11px; color:var(--muted); padding:4px 6px; }
+  #stickerPanel { width:340px; max-height:380px; overflow-y:auto; }
+  #stickerPanel .grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }
+  #stickerPanel .sitem { position:relative; }
+  #stickerPanel .sitem img { width:100%; aspect-ratio:1/1; object-fit:contain;
+                             background:rgba(0,0,0,.15); border-radius:6px; cursor:pointer; display:block; }
+  #stickerPanel .sitem img:hover { outline:2px solid var(--accent); }
+  #stickerPanel .sitem .del { position:absolute; top:2px; right:2px; width:20px; height:20px;
+                              border-radius:50%; background:rgba(0,0,0,.7); color:#fff;
+                              border:0; cursor:pointer; font-size:12px; display:none;
+                              align-items:center; justify-content:center; }
+  #stickerPanel .sitem:hover .del { display:flex; }
+  #stickerPanel .st-head { display:flex; justify-content:space-between;
+                           align-items:center; margin-bottom:6px; font-size:13px; }
+  #stickerPanel .st-tabs { display:flex; gap:4px; margin-bottom:6px; }
+  #stickerPanel .st-tabs button { flex:1; font-size:12px; padding:4px; }
+  #stickerPanel .st-tabs button.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+
+  #dropzone { position:fixed; inset:0; background:rgba(37,99,235,.2); border:3px dashed var(--accent);
+              display:none; align-items:center; justify-content:center; font-size:22px;
+              color:#fff; font-weight:700; z-index:220; text-shadow:0 2px 8px rgba(0,0,0,.5); }
+  #dropzone.show { display:flex; }
+
+  #ctxMenu, #roomCtxMenu { position:fixed; background:var(--panel); border:1px solid var(--line);
+             border-radius:8px; padding:4px; z-index:250; display:none;
+             box-shadow:0 8px 24px rgba(0,0,0,.5); min-width:220px; }
+  #ctxMenu button, #roomCtxMenu button { display:block; width:100%; text-align:left; padding:8px 12px;
+                    background:transparent; border:0; color:var(--text); cursor:pointer;
+                    font-size:13px; border-radius:6px; }
+  #ctxMenu button:hover, #roomCtxMenu button:hover { background:rgba(255,255,255,.08); }
+  #ctxMenu button.danger, #roomCtxMenu button.danger { color:var(--danger); }
+
+  #mentionPicker, #memberPicker { position:fixed; background:var(--panel); border:1px solid var(--line);
+                   border-radius:8px; padding:4px; z-index:200; min-width:240px;
+                   max-height:280px; overflow-y:auto;
+                   box-shadow:0 8px 24px rgba(0,0,0,.5); display:none; }
+  .mention-item { padding:6px 10px; cursor:pointer; border-radius:6px; font-size:13px; }
+  .mention-item:hover, .mention-item.active { background:rgba(37,99,235,.2); }
+
+  #reactionPopover { position:fixed; background:var(--panel); border:1px solid var(--line);
+                     border-radius:8px; padding:8px; z-index:260; min-width:200px;
+                     max-width:280px; max-height:240px; overflow-y:auto;
+                     box-shadow:0 8px 24px rgba(0,0,0,.5); display:none; }
+  #reactionPopover .rp-head { font-size:12px; color:var(--muted); margin-bottom:6px;
+                              display:flex; align-items:center; gap:6px; }
+  #reactionPopover .rp-head img { height:20px; }
+  #reactionPopover .rp-user { display:flex; align-items:center; gap:6px; padding:4px;
+                              border-radius:4px; cursor:pointer; font-size:13px; }
+  #reactionPopover .rp-user:hover { background:rgba(255,255,255,.06); }
+
+  #lightbox { position:fixed; inset:0; background:rgba(0,0,0,.92); z-index:270;
+              display:none; align-items:center; justify-content:center; cursor:zoom-out; }
+  #lightbox.show { display:flex; }
+  #lightbox img { max-width:95vw; max-height:95vh; object-fit:contain; cursor:default;
+                  box-shadow:0 0 40px rgba(0,0,0,.8); }
+
+  #filePreview .files { display:flex; flex-direction:column; gap:8px; max-height:280px; overflow-y:auto; }
+  #filePreview .fitem { display:flex; align-items:center; gap:10px; padding:8px;
+                        border:1px solid var(--line); border-radius:6px; }
+  #filePreview .fitem img { max-width:80px; max-height:60px; object-fit:cover; border-radius:4px; }
+  #filePreview .fitem .fname { flex:1; font-size:13px; word-break:break-all; }
+  #filePreview .fitem .fsize { font-size:11px; color:var(--muted); }
+
+  @media (max-width: 700px) {
+    #sidebar { position:absolute; z-index:50; height:100%;
+               box-shadow:4px 0 16px rgba(0,0,0,.4); }
+  }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="card">
+    <div class="tabs">
+      <button id="tabLogin" class="ghost active">Вход</button>
+      <button id="tabReg" class="ghost">Регистрация</button>
+    </div>
+    <input id="username" placeholder="Логин (3–32 симв., A-Z a-z 0-9 . _ -)" autocomplete="username">
+    <input id="password" type="password" placeholder="Пароль" autocomplete="current-password">
+    <input id="display" placeholder="Отображаемое имя (необязательно)" style="display:none">
+    <div class="err" id="loginErr"></div>
+    <button id="loginBtn" class="primary">Войти</button>
+  </div>
+</div>
+
+<div id="app" style="display:none;">
+  <aside id="sidebar">
+    <div class="sb-head">
+      <div class="sb-avatar" id="myAvatarEl"></div>
+      <div style="flex:1;min-width:0;" id="myProfileTrigger">
+        <div class="name" id="myNameEl"></div>
+        <div class="sub" id="myStatusEl"></div>
+      </div>
+      <button id="profileBtn" class="ghost" title="Профиль">⚙</button>
+      <button id="logoutBtn" class="ghost" title="Выйти">⏻</button>
+    </div>
+    <div class="sb-actions">
+      <button id="newRoomBtn" class="ghost">＋ Комн.</button>
+      <button id="newDmBtn" class="ghost">✉ ЛС</button>
+      <button id="usersBtn" class="ghost">👥 Люди</button>
+    </div>
+    <div id="roomList"></div>
+  </aside>
+
+  <main id="main">
+    <header id="topbar">
+      <button id="toggleSidebar" class="ghost">☰</button>
+      <span id="roomTitle">general</span>
+      <span class="badge" id="roomType">group</span>
+      <button id="roomSettingsBtn" class="ghost" style="display:none;">⚙</button>
+      <span class="spacer"></span>
+      <span id="online"></span>
+      <button id="leaveRoomBtn" class="ghost" title="Выйти из комнаты">🚪</button>
+    </header>
+
+    <div id="pinned"></div>
+    <div id="log"></div>
+    <div id="typing"></div>
+    <div id="replyBar"></div>
+
+    <footer id="composer">
+      <button id="emojiBtn" class="ghost" title="Эмодзи">😀</button>
+      <button id="stickerBtn" class="ghost" title="Стикеры">🎨</button>
+      <button id="fileBtn" class="ghost" title="Прикрепить файл">📎</button>
+      <input type="file" id="fileInput" style="display:none" multiple>
+      <button id="pollBtn" class="ghost" title="Опрос">📊</button>
+      <input id="input" placeholder="Сообщение… (вставьте код или картинку из буфера)" maxlength="4000">
+      <button id="sendBtn" class="primary">➤</button>
+    </footer>
+  </main>
+</div>
+
+<div id="emoji"></div>
+<div id="stickerPanel"></div>
+<div id="ctxMenu"></div>
+<div id="roomCtxMenu"></div>
+<div id="mentionPicker"></div>
+<div id="memberPicker"></div>
+<div id="reactionPopover"></div>
+<div id="lightbox"><img src="" alt=""></div>
+<div id="dropzone">Отпустите файл для загрузки</div>
+<div id="modalRoot"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const state = {
+  user: null, room: 'general', messages: [],
+  rooms: [], presence: new Set(), presenceMap: new Map(), meta: null,
+  canWrite: true, isAdmin: false,
+  lastKey: '', lastSeenId: null,
+  replyTo: null, emojiTarget: null,
+  pollTimer: null, roomsTimer: null, lastTypingSent: 0,
+  recentEmojis: JSON.parse(localStorage.getItem('recentEmojis') || '[]'),
+  customEmoji: new Set(), customEmojiMeta: {},
+  unreadMarkerTs: '', viewedUnreadDivider: false,
+  memberTargetInput: null,
+};
+const DEFAULT_QUICK = ['👍','❤️','😂','🔥','😮'];
+
+function escapeHTML(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g,
+    c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtTime(iso) {
+  try { return new Date(iso).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}); }
+  catch { return ''; }
+}
+function fmtDate(iso) {
+  try {
+    const d = new Date(iso), t = new Date();
+    if (d.toDateString() === t.toDateString()) return 'Сегодня';
+    const y = new Date(t); y.setDate(t.getDate() - 1);
+    if (d.toDateString() === y.toDateString()) return 'Вчера';
+    return d.toLocaleDateString('ru-RU', {day:'numeric',month:'long'});
+  } catch { return ''; }
+}
+function fmtSize(n) {
+  n = Number(n) || 0;
+  if (n < 1024) return n + ' Б';
+  if (n < 1048576) return (n/1024).toFixed(1) + ' КБ';
+  return (n/1048576).toFixed(1) + ' МБ';
+}
+
+// ---------- HIGHLIGHTING ----------
+function isCodeBlock(text) {
+  if (!text) return false;
+  let score = 0;
+  if (/<[a-z][\s\S]*>/i.test(text)) score += 3; // HTML теги
+  if (/\.[a-zA-Z0-9_-]+\s*\{[^}]+\}/i.test(text)) score += 3; // CSS селекторы
+  if (/\b(def|class|import|from|return|if|elif|else|for|while|print|input|let|const|var|function|console)\b/.test(text)) score += 2; // Ключевые слова
+  if (text.includes('{') && text.includes('}') && text.includes(';')) score += 2; // JS/CSS
+  if (/[=\(\)\{\}\[\]<>;]/.test(text)) score += 1;
+  
+  return score >= 3;
+}
+
+function detectLang(text) {
+  if (/<[a-z][\s\S]*>/i.test(text)) return 'html';
+  if (/[a-z-]+\s*:\s*[^;]+;/i.test(text) && text.includes('{')) return 'css';
+  if (/\b(let|const|var|function|console\.log)\b/.test(text)) return 'js';
+  if (/\b(def|import|print|elif)\b/.test(text)) return 'python';
+  return 'python';
+}
+
+function highlightCode(code, lang) {
+  let html = escapeHTML(code);
+  
+  if (lang === 'python') {
+    html = html.replace(/(#.*)/g, '<span class="hl-comment">$1</span>');
+    html = html.replace(/(["'])(.*?)\1/g, '<span class="hl-string">$1$2$1</span>');
+    html = html.replace(/\b([a-zA-Z_]\w*)(?=\()/g, '<span class="hl-func">$1</span>');
+    html = html.replace(/\b(def|class|return|if|elif|else|for|while|in|is|not|and|or|import|from|as|with|try|except|finally|raise|yield|lambda|None|True|False)\b/g, '<span class="hl-keyword">$1</span>');
+    html = html.replace(/\b([a-zA-Z_]\w*)\s*=/g, '<span class="hl-var">$1</span> =');
+    html = html.replace(/\{([a-zA-Z_]\w*)\}/g, '{<span class="hl-var">$1</span>}');
+    html = html.replace(/\b(\d+)\b/g, '<span class="hl-number">$1</span>');
+  } else if (lang === 'js') {
+    html = html.replace(/(\/\/.*)/g, '<span class="hl-comment">$1</span>');
+    html = html.replace(/(\/\*[\s\S]*?\*\/)/g, '<span class="hl-comment">$1</span>');
+    html = html.replace(/(["'])(.*?)\1/g, '<span class="hl-string">$1$2$1</span>');
+    html = html.replace(/\b([a-zA-Z_]\w*)(?=\()/g, '<span class="hl-func">$1</span>');
+    html = html.replace(/\b(var|let|const|function|return|if|else|for|while|do|switch|case|break|continue|new|this|typeof|instanceof|in|of|try|catch|finally|throw|class|extends|super|import|export|default|async|await|yield|delete|void)\b/g, '<span class="hl-keyword">$1</span>');
+    html = html.replace(/\b([a-zA-Z_]\w*)\s*=/g, '<span class="hl-var">$1</span> =');
+    html = html.replace(/\b(\d+)\b/g, '<span class="hl-number">$1</span>');
+  } else if (lang === 'css') {
+    html = html.replace(/(\/\*[\s\S]*?\*\/)/g, '<span class="hl-comment">$1</span>');
+    html = html.replace(/([a-zA-Z-]+)\s*:/g, '<span class="hl-prop">$1</span>:');
+    html = html.replace(/(#[0-9a-fA-F]{3,6})\b/g, '<span class="hl-string">$1</span>');
+    html = html.replace(/\b(\d+(?:px|em|rem|%|vh|vw|s|ms)?)\b/g, '<span class="hl-number">$1</span>');
+  } else if (lang === 'html') {
+    html = html.replace(/(&lt;!--[\s\S]*?--&gt;)/g, '<span class="hl-comment">$1</span>');
+    html = html.replace(/(&lt;\/?)([a-zA-Z0-9-]+)([^&]*?)(&gt;)/g, (m, p1, p2, p3, p4) => {
+      p3 = p3.replace(/([a-zA-Z-]+)=(["'])(.*?)\2/g, '<span class="hl-attr">$1</span>=<span class="hl-string">$2$3$2</span>');
+      return `<span class="hl-tag">${p1}${p2}</span>${p3}<span class="hl-tag">${p4}</span>`;
+    });
+  }
+  return html;
+}
+
+function processInline(text) {
+  let s = escapeHTML(text);
+  s = s.replace(/`([^`\n]+)`/g, (m, c) => '<code>' + c + '</code>');
+  s = s.replace(/(^|[^"'>])(https?:\/\/[^\s<"]+)/g, (_, p, u) => p + '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>');
+  s = s.replace(/:([A-Za-z0-9_\-]{1,32}):/g, (m, name) => {
+    const safeName = escapeHTML(name);
+    return `<img class="cemoji" src="/api/custom_emoji_img?name=${safeName}" alt=":${safeName}:" title=":${safeName}:" onerror="this.outerHTML=':${safeName}:'">`;
+  });
+  s = s.replace(/(^|[^\w@])@(all|here|everyone)\b/gi, (_, p, u) => p + '<span class="mention-all">@' + u + '</span>');
+  s = s.replace(/(^|[^\w@])@([A-Za-z0-9_.\-]{2,32})\b/g, (_, p, u) => p + '<span class="mention">@' + u + '</span>');
+  return s;
+}
+
+function renderText(text) {
+  if (!text) return '';
+  let result = '';
+  let lastIdx = 0;
+  const regex = /```([a-zA-Z]*)\n([\s\S]*?)```/g;
+  let match;
+  while ((match = regex.exec(text)) !== null) {
+    result += processInline(text.slice(lastIdx, match.index));
+    const lang = match[1] || detectLang(match[2]);
+    result += `<pre class="code-block"><code>${highlightCode(match[2], lang)}</code></pre>`;
+    lastIdx = regex.lastIndex;
+  }
+  result += processInline(text.slice(lastIdx));
+
+  if (!text.includes('```') && isCodeBlock(text)) {
+     return `<pre class="code-block"><code>${highlightCode(text, detectLang(text))}</code></pre>`;
+  }
+  return result;
+}
+
+function renderReactionEmoji(key, size = 16) {
+  if (key && key.startsWith(':') && key.endsWith(':')) {
+    const name = key.slice(1, -1);
+    return '<img src="/api/custom_emoji_img?name=' + encodeURIComponent(name) +
+      '" style="height:' + size + 'px;vertical-align:middle;" alt="' + escapeHTML(key) + '">';
+  }
+  return escapeHTML(key);
+}
+
+function authorName(m) { return (m && (m.author_display || m.author)) || '?'; }
+function initial(name) { return (name || '?').trim().charAt(0).toUpperCase(); }
+
+async function api(path, { method='POST', form=null } = {}) {
+  const opts = { method, credentials: 'same-origin', headers: {} };
+  if (form) {
+    opts.body = new URLSearchParams(form);
+    opts.headers['Content-Type'] = 'application/x-www-form-urlencoded';
+  }
+  const r = await fetch(path, opts);
+  try { return await r.json(); } catch { return { ok:false, error:'bad response' }; }
+}
+async function apiForm(path, fd) {
+  const r = await fetch(path, { method:'POST', body: fd, credentials:'same-origin' });
+  try { return await r.json(); } catch { return { ok:false }; }
+}
+
+// ---------- FAVICON ----------
+const FAVICON_BASE = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#2563eb';
+  ctx.beginPath(); ctx.arc(32, 32, 30, 0, 2*Math.PI); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 44px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('💬', 32, 36);
+  return c.toDataURL();
+})();
+function updateFavicon(n) {
+  if (!n) { $('#favicon').href = FAVICON_BASE; return; }
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath(); ctx.arc(32, 32, 30, 0, 2*Math.PI); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold ' + (n > 9 ? '28' : '38') + 'px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(n > 99 ? '99+' : String(n), 32, 34);
+  $('#favicon').href = c.toDataURL();
+}
+
+// ---------- AUTH ----------
+let authMode = 'login';
+function switchAuthTab(m) {
+  authMode = m;
+  $('#tabLogin').classList.toggle('active', m === 'login');
+  $('#tabReg').classList.toggle('active', m === 'reg');
+  $('#display').style.display = m === 'reg' ? 'block' : 'none';
+  $('#loginBtn').textContent = m === 'reg' ? 'Зарегистрироваться' : 'Войти';
+  $('#loginErr').textContent = '';
+}
+$('#tabLogin').onclick = () => switchAuthTab('login');
+$('#tabReg').onclick = () => switchAuthTab('reg');
+$('#password').addEventListener('keydown', e => { if (e.key === 'Enter') $('#loginBtn').click(); });
+
+$('#loginBtn').onclick = async () => {
+  const u = $('#username').value.trim();
+  const p = $('#password').value;
+  const d = $('#display').value.trim();
+  $('#loginErr').textContent = '';
+  const path = authMode === 'login' ? '/api/login' : '/api/register';
+  const form = { username: u, password: p };
+  if (authMode === 'reg' && d) form.display = d;
+  const r = await api(path, { form });
+  if (r.ok) { state.user = r.user; await enterApp(); }
+  else $('#loginErr').textContent = r.error || 'Ошибка';
+};
+$('#logoutBtn').onclick = async () => {
+  await api('/api/logout', { form: {} });
+  if (state.pollTimer) clearInterval(state.pollTimer);
+  if (state.roomsTimer) clearInterval(state.roomsTimer);
+  state.user = null;
+  $('#app').style.display = 'none';
+  $('#login').style.display = 'flex';
+  $('#log').innerHTML = '';
+};
+
+async function enterApp() {
+  $('#login').style.display = 'none';
+  $('#app').style.display = 'flex';
+  updateMeHeader();
+  await loadCustomEmoji();
+  await refreshRooms();
+  const params = new URLSearchParams(location.search);
+  const target = params.get('room') || state.room;
+  const msgId = params.get('msg');
+  await switchRoom(target, true);
+  if (msgId) setTimeout(() => scrollToMsg(msgId), 500);
+  if (state.pollTimer) clearInterval(state.pollTimer);
+  state.pollTimer = setInterval(() => pollMessages(false), 2000);
+  if (state.roomsTimer) clearInterval(state.roomsTimer);
+  state.roomsTimer = setInterval(refreshRooms, 5000);
+}
+
+function updateMeHeader() {
+  if (!state.user) return;
+  const name = state.user.display || state.user.username;
+  $('#myNameEl').textContent = name;
+  $('#myStatusEl').textContent = state.user.status || '';
+  const el = $('#myAvatarEl');
+  if (state.user.avatar) {
+    el.innerHTML = '<img src="/api/avatar?user=' + encodeURIComponent(state.user.username) +
+      '&v=' + Date.now() + '" style="width:100%;height:100%;object-fit:cover;">';
+  } else {
+    el.textContent = initial(name);
+  }
+}
+
+async function loadCustomEmoji() {
+  const r = await fetch('/api/custom_emoji', { credentials: 'same-origin' });
+  const j = await r.json();
+  if (j.ok) {
+    state.customEmojiMeta = j.emoji || {};
+    state.customEmoji = new Set(Object.keys(state.customEmojiMeta));
+  }
+  renderEmojiPicker();
+}
+
+// ---------- ROOMS ----------
+async function refreshRooms() {
+  const r = await fetch('/api/rooms', { credentials: 'same-origin' });
+  const j = await r.json();
+  if (!j.ok) return;
+  state.rooms = j.rooms || [];
+  renderRoomList();
+  const total = state.rooms.reduce((s, r) => s + (r.unread || 0), 0);
+  document.title = (total > 0 ? `(${total}) ` : '') + 'Мессенджер';
+  updateFavicon(total);
+}
+
+function renderRoomList() {
+  const box = $('#roomList');
+  box.innerHTML = state.rooms.map(r => {
+    const icon = r.type === 'dm' ? '💬' : r.type === 'channel' ? '📢' : '👥';
+    const title = r.type === 'dm' ? r.title : '#' + r.title;
+    const prev = r.last
+      ? (r.last_author ? escapeHTML(r.last_author) + ': ' : '') + escapeHTML(r.last)
+      : '';
+    const unread = r.unread > 0 ? '<span class="unread">' + r.unread + '</span>' : '';
+    return '<div class="room-item' + (r.name === state.room ? ' active' : '') +
+      '" data-room="' + escapeHTML(r.name) + '">' +
+      '<div class="ic">' + icon + '</div>' +
+      '<div class="body"><div class="title">' + escapeHTML(title) + unread + '</div>' +
+      '<div class="preview">' + prev + '</div></div></div>';
+  }).join('');
+}
+$('#roomList').addEventListener('click', e => {
+  const it = e.target.closest('.room-item');
+  if (!it) return;
+  switchRoom(it.dataset.room);
+});
+
+$('#roomList').addEventListener('contextmenu', e => {
+  const it = e.target.closest('.room-item');
+  if (!it) return;
+  e.preventDefault();
+  const roomName = it.dataset.room;
+  const room = state.rooms.find(r => r.name === roomName);
+  if (!room) return;
+
+  const menu = $('#roomCtxMenu');
+  const items = [];
+  
+  items.push({ label: '📌 Открыть', fn: () => switchRoom(roomName) });
+  
+  if (room.type !== 'dm') {
+    items.push({ label: '🔗 Скопировать ссылку', fn: () => {
+      const url = location.origin + '/?room=' + encodeURIComponent(roomName);
+      navigator.clipboard.writeText(url).catch(() => prompt('Ссылка:', url));
+    }});
+  }
+  
+  if (room.type !== 'dm' && (roomName === state.user.username || state.isAdmin)) {
+    items.push({ label: '⚙ Настройки', fn: () => {
+      switchRoom(roomName);
+      setTimeout(() => $('#roomSettingsBtn').click(), 500);
+    }});
+  }
+  
+  if (room.type === 'dm') {
+    items.push({ label: '🚪 Скрыть', cls: 'danger', fn: () => {
+      switchRoom(roomName);
+      setTimeout(() => $('#leaveRoomBtn').click(), 500);
+    }});
+  } else {
+    items.push({ label: '🚪 Выйти из комнаты', cls: 'danger', fn: () => {
+      switchRoom(roomName);
+      setTimeout(() => $('#leaveRoomBtn').click(), 500);
+    }});
+  }
+
+  menu.innerHTML = items.map((it, i) => 
+    '<button data-i="' + i + '"' + (it.cls ? ' class="' + it.cls + '"' : '') + '>' + it.label + '</button>'
+  ).join('');
+  menu.style.display = 'block';
+  menu.style.left = Math.min(e.clientX, window.innerWidth - 240) + 'px';
+  menu.style.top = Math.min(e.clientY, window.innerHeight - 200) + 'px';
+  
+  menu.querySelectorAll('button').forEach(btn => {
+    btn.onclick = () => { menu.style.display = 'none'; items[+btn.dataset.i].fn(); };
+  });
+});
+
+async function switchRoom(room, force) {
+  if (!force && room === state.room) return;
+  
+  if (state.room && state.messages.length) {
+    const lastTs = state.messages[state.messages.length - 1].ts || '';
+    try { localStorage.setItem('lastView_' + state.room, lastTs); } catch {}
+  }
+  
+  document.querySelectorAll('.room-item').forEach(el => el.classList.remove('active'));
+  const activeEl = document.querySelector('.room-item[data-room="' + room + '"]');
+  if (activeEl) activeEl.classList.add('active');
+
+  state.room = room;
+  state.unreadMarkerTs = localStorage.getItem('lastView_' + room) || '';
+  state.viewedUnreadDivider = false;
+  state.lastKey = ''; state.lastSeenId = null;
+  state.replyTo = null; clearReply();
+  state.messages = []; $('#log').innerHTML = '';
+  
+  await pollMessages(true);
+  if (window.innerWidth <= 700) document.body.classList.add('sidebar-collapsed');
+}
+
+function scrollToMsg(id) {
+  const el = document.querySelector('.msg[data-id="' + id + '"]');
+  if (!el) { setTimeout(() => scrollToMsg(id), 600); return; }
+  el.scrollIntoView({ block: 'center' });
+  el.classList.add('highlight');
+  setTimeout(() => el.classList.remove('highlight'), 2500);
+}
+
+async function pollMessages(force) {
+  if (!state.user) return;
+  try {
+    const r = await fetch('/api/messages?room=' + encodeURIComponent(state.room),
+      { credentials: 'same-origin' });
+    const j = await r.json();
+    if (!j.ok) return;
+    state.meta = j.meta;
+    state.canWrite = !!j.can_write;
+    state.isAdmin = !!j.is_admin;
+    const key = JSON.stringify(j.messages);
+    if (force || key !== state.lastKey) {
+      state.lastKey = key;
+      state.messages = j.messages || [];
+      render();
+      const unseen = state.messages.filter(m =>
+        m.author !== state.user.username && !m.deleted &&
+        !(m.seen_by || []).includes(state.user.username));
+      if (unseen.length) {
+        const last = unseen[unseen.length - 1];
+        if (last.id !== state.lastSeenId) {
+          state.lastSeenId = last.id;
+          api('/api/seen?room=' + encodeURIComponent(state.room), { form: { id: last.id } });
+          refreshRooms();
+        }
+      }
+    }
+    state.presence.clear();
+    state.presenceMap.clear();
+    (j.presence || []).forEach(p => {
+      state.presence.add(p.username);
+      state.presenceMap.set(p.username, { display: p.display, status: p.status || '' });
+    });
+    $('#online').textContent = (j.presence || []).length
+      ? '🟢 ' + j.presence.length + ' онлайн' : '';
+    renderTyping(j.typing || []);
+    updateRoomHeader();
+  } catch (e) { /* net */ }
+}
+
+function renderTyping(list) {
+  $('#typing').textContent = list.length ? list.join(', ') + ' печатает…' : '';
+}
+
+function updateRoomHeader() {
+  const meta = state.meta;
+  $('#roomTitle').textContent = meta && meta.type === 'dm'
+    ? '@' + (meta.dm_users || []).filter(u => u !== state.user.username).join(', ')
+    : '#' + state.room;
+  const t = meta ? meta.type : 'group';
+  const badge = $('#roomType');
+  badge.textContent = t;
+  badge.className = 'badge ' + t;
+  $('#roomSettingsBtn').style.display =
+    state.isAdmin && t !== 'dm' ? 'inline-block' : 'none';
+  const composer = $('#composer');
+  if (!state.canWrite) {
+    composer.classList.add('disabled');
+    $('#input').placeholder = 'В этот канал пишут только админы';
+    $('#input').disabled = true;
+    $('#sendBtn').disabled = true;
+    $('#emojiBtn').disabled = true;
+    $('#stickerBtn').disabled = true;
+    $('#fileBtn').disabled = true;
+    $('#pollBtn').disabled = true;
+  } else {
+    composer.classList.remove('disabled');
+    $('#input').placeholder = 'Сообщение… (вставьте код или картинку из буфера)';
+    $('#input').disabled = false;
+    $('#sendBtn').disabled = false;
+    $('#emojiBtn').disabled = false;
+    $('#stickerBtn').disabled = false;
+    $('#fileBtn').disabled = false;
+    $('#pollBtn').disabled = false;
+  }
+}
+
+// ---------- RENDER ----------
+function render() {
+  const log = $('#log');
+  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 100;
+  if (!state.messages.length) {
+    log.innerHTML = '<div id="empty">Здесь пока пусто — начните переписку</div>';
+    return;
+  }
+  const map = {};
+  state.messages.forEach(m => { map[m.id] = m; });
+  const out = [];
+  let lastDate = '', lastAuthor = '', lastTs = 0;
+  let dividerShown = false;
+  state.messages.forEach(m => {
+    const d = (m.ts || '').slice(0, 10);
+    if (d !== lastDate) {
+      out.push('<div class="date-sep">' + escapeHTML(fmtDate(m.ts)) + '</div>');
+      lastDate = d; lastAuthor = ''; lastTs = 0;
+    }
+    if (!dividerShown && state.unreadMarkerTs &&
+        m.ts > state.unreadMarkerTs && m.author !== state.user.username) {
+      out.push('<div class="unread-sep">Новые сообщения</div>');
+      dividerShown = true;
+    }
+    const ts = (() => { try { return new Date(m.ts).getTime(); } catch { return 0; } })();
+    const grouped = m.author === lastAuthor && (ts - lastTs) < 5 * 60000;
+    out.push(renderMessage(m, map, grouped));
+    if (!m.deleted) { lastAuthor = m.author; lastTs = ts; }
+  });
+  log.innerHTML = out.join('');
+  if (dividerShown && !state.viewedUnreadDivider) {
+    const div = log.querySelector('.unread-sep');
+    if (div) { div.scrollIntoView({ block: 'start' }); state.viewedUnreadDivider = true; }
+  } else if (atBottom) {
+    log.scrollTop = log.scrollHeight;
+  }
+  renderPinned();
+}
+
+function getQuickReactions() {
+  let list = [...state.recentEmojis, ...DEFAULT_QUICK];
+  let unique = [];
+  for (let e of list) {
+    if (!unique.includes(e)) unique.push(e);
+  }
+  return unique.slice(0, 5);
+}
+
+function renderMessage(m, map, grouped) {
+  const mine = m.author === state.user.username;
+  const cls = ['msg'];
+  if (mine) cls.push('mine');
+  if (m.deleted) cls.push('deleted');
+  if (grouped) cls.push('grouped');
+  const out = [];
+  out.push('<div class="' + cls.join(' ') + '" data-id="' + m.id + '">');
+
+  const quick = getQuickReactions();
+  out.push('<div class="quick-reactions">' +
+    quick.map(e => '<span class="qr" data-emoji="' + escapeHTML(e) + '">' +
+      renderReactionEmoji(e, 20) + '</span>').join('') +
+    '</div>');
+
+  out.push('<div class="actions">');
+  out.push('<button data-act="reply" title="Ответить">↩</button>');
+  out.push('<button data-act="react" title="Реакция">😊</button>');
+  out.push('<button data-act="more" title="Ещё">⋯</button>');
+  out.push('</div>');
+
+  const online = state.presence.has(m.author);
+  const dispName = authorName(m);
+  out.push('<div class="meta">');
+  if (!grouped) {
+    out.push('<span class="presence-dot' + (online ? ' on' : '') + '"></span>');
+    out.push('<b data-user="' + escapeHTML(m.author) + '">' + escapeHTML(dispName) + '</b>');
+    out.push('<span>' + fmtTime(m.ts) + '</span>');
+    if (m.edited) out.push('<span>(изм.)</span>');
+    if (m.pinned) out.push('<span>📌</span>');
+  }
+  out.push('</div>');
+
+  if (m.forwarded_from) {
+    out.push('<div class="forwarded">Переслано от ' +
+      escapeHTML(m.forwarded_author_display || m.forwarded_author || '?') + '</div>');
+  }
+  if (m.reply_to && map[m.reply_to]) {
+    const r = map[m.reply_to];
+    out.push('<div class="quote"><b>' + escapeHTML(authorName(r)) + ':</b> ' +
+      escapeHTML((r.text || '[вложение]').slice(0, 120)) + '</div>');
+  }
+
+  if (m.deleted) {
+    out.push('<div class="text">— сообщение удалено —</div>');
+  } else if (m.type === 'poll') {
+    if (m.text) out.push('<div class="text">' + renderText(m.text) + '</div>');
+    out.push('<div class="poll">');
+    (m.options || []).forEach((o, i) => {
+      const v = o.votes || [];
+      const voted = v.includes(state.user.username);
+      out.push('<div class="opt" data-poll-opt="' + i + '"' +
+        (voted ? ' style="border-color:var(--accent)"' : '') + '>' +
+        escapeHTML(o.text) + ' <b>' + v.length + '</b>' + (voted ? ' ✓' : '') + '</div>');
+    });
+    out.push('</div>');
+  } else if (m.type === 'sticker' && m.file) {
+    out.push('<img class="sticker" src="/api/sticker?name=' +
+      encodeURIComponent(m.file) + '" alt="sticker">');
+  } else if (m.type === 'image' && m.file) {
+    out.push('<img class="attach" src="/api/file?name=' +
+      encodeURIComponent(m.file) + '" alt="" data-src="/api/file?name=' +
+      encodeURIComponent(m.file) + '">');
+    if (m.text) out.push('<div class="text">' + renderText(m.text) + '</div>');
+  } else if (m.type === 'file' && m.file) {
+    out.push('<div class="file">📎 <a href="/api/file?name=' + encodeURIComponent(m.file) +
+      '" download="' + escapeHTML(m.orig || m.file) + '">' +
+      escapeHTML(m.orig || m.file) + '</a>' +
+      '<span style="color:var(--muted);font-size:11px">(' + fmtSize(m.size) + ')</span></div>');
+  } else {
+    out.push('<div class="text">' + renderText(m.text) + '</div>');
+  }
+
+  if (m.reactions && Object.keys(m.reactions).length) {
+    out.push('<div class="reactions">');
+    for (const [e, users] of Object.entries(m.reactions)) {
+      const mineR = (users || []).includes(state.user.username);
+      out.push('<span class="' + (mineR ? 'mine' : '') + '" data-react="' +
+        escapeHTML(e) + '" title="' + escapeHTML((users || []).join(', ')) + '">' +
+        renderReactionEmoji(e, 20) + ' ' + (users || []).length + '</span>');
+    }
+    out.push('</div>');
+  }
+
+  if (mine && (m.seen_by || []).length > 1 && !m.deleted) {
+    const others = (m.seen_by || []).filter(u => u !== state.user.username);
+    out.push('<div class="seen" data-seen="' + escapeHTML(others.join(', ')) +
+      '" title="Прочитали: ' + escapeHTML(others.join(', ')) + '">👁 ' + others.length + '</div>');
+  }
+
+  out.push('</div>');
+  return out.join('');
+}
+
+function renderPinned() {
+  const pinned = state.messages.filter(m => m.pinned && !m.deleted);
+  const el = $('#pinned');
+  if (!pinned.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.display = 'block';
+  el.innerHTML = '<b>📌 Закреплённые (' + pinned.length + '/5):</b>' + pinned.map(m =>
+    '<div class="item">' + escapeHTML(authorName(m)) + ': ' +
+    escapeHTML((m.text || '[вложение]').slice(0, 90)) +
+    ' <a data-unpin="' + m.id + '">открепить</a></div>'
+  ).join('');
+}
+$('#pinned').addEventListener('click', async e => {
+  const a = e.target.closest('a[data-unpin]');
+  if (!a) return;
+  await api('/api/pin?room=' + encodeURIComponent(state.room),
+    { form: { id: a.dataset.unpin, pinned: '0' } });
+  await pollMessages(true);
+});
+
+// ---------- MESSAGE ACTIONS ----------
+$('#log').addEventListener('click', async e => {
+  const img = e.target.closest('img.attach');
+  if (img) { openLightbox(img.dataset.src || img.src); return; }
+  
+  const nameEl = e.target.closest('.meta b[data-user]');
+  if (nameEl) { openMiniProfile(nameEl.dataset.user); return; }
+
+  const msgEl = e.target.closest('.msg');
+  if (!msgEl) return;
+  const id = msgEl.dataset.id;
+  const msg = state.messages.find(m => m.id === id);
+  if (!msg) return;
+
+  const qr = e.target.closest('.qr');
+  if (qr) {
+    bumpRecent(qr.dataset.emoji);
+    await api('/api/react?room=' + encodeURIComponent(state.room),
+      { form: { id, emoji: qr.dataset.emoji } });
+    await pollMessages(true);
+    return;
+  }
+  const opt = e.target.closest('.opt[data-poll-opt]');
+  if (opt) {
+    await api('/api/vote?room=' + encodeURIComponent(state.room),
+      { form: { id, opt: opt.dataset.pollOpt } });
+    await pollMessages(true);
+    return;
+  }
+  const reactSpan = e.target.closest('[data-react]');
+  if (reactSpan) {
+    const key = reactSpan.dataset.react;
+    showReactionPopover(reactSpan, id, key);
+    return;
+  }
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const act = btn.dataset.act;
+  if (act === 'reply') {
+    state.replyTo = id; showReplyBar(msg); $('#input').focus();
+  } else if (act === 'react') {
+    e.stopPropagation();
+    state.emojiTarget = id; openEmoji();
+  } else if (act === 'more') {
+    const r = btn.getBoundingClientRect();
+    openCtxMenu(id, r.left, r.bottom + 4);
+  }
+});
+
+// ---------- REACTION POPOVER ----------
+async function showReactionPopover(anchorEl, msgId, emojiKey) {
+  const msg = state.messages.find(m => m.id === msgId);
+  if (!msg) return;
+  const users = (msg.reactions || {})[emojiKey] || [];
+  const pop = $('#reactionPopover');
+  const me = state.user.username;
+  const mineHere = users.includes(me);
+  const userRows = await Promise.all(users.map(async u => {
+    const r = await fetch('/api/user?name=' + encodeURIComponent(u), { credentials:'same-origin' });
+    const j = await r.json();
+    if (!j.ok) return { username: u, display: u, avatar: false };
+    return j.user;
+  }));
+  pop.innerHTML =
+    '<div class="rp-head">' + renderReactionEmoji(emojiKey, 20) +
+    ' <span>' + users.length + ' ' + (users.length === 1 ? 'реакция' : 'реакций') + '</span></div>' +
+    userRows.map(u =>
+      '<div class="rp-user" data-u="' + escapeHTML(u.username) + '">' +
+      (u.avatar
+        ? '<img src="/api/avatar?user=' + encodeURIComponent(u.username) +
+          '" style="width:22px;height:22px;border-radius:50%;object-fit:cover;">'
+        : '<div class="sb-avatar" style="width:22px;height:22px;font-size:10px;">' +
+          initial(u.display) + '</div>') +
+      escapeHTML(u.display) +
+      '</div>'
+    ).join('') +
+    '<div style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px;">' +
+    '<button class="ghost" id="rpToggle" style="width:100%">' +
+    (mineHere ? '❌ Убрать мою' : '➕ Добавить мою') + '</button></div>';
+  pop.style.display = 'block';
+  const rect = anchorEl.getBoundingClientRect();
+  pop.style.left = Math.min(rect.left, window.innerWidth - 300) + 'px';
+  pop.style.top = Math.min(rect.bottom + 4, window.innerHeight - 300) + 'px';
+  pop.querySelectorAll('.rp-user').forEach(el => {
+    el.onclick = () => { pop.style.display = 'none'; openMiniProfile(el.dataset.u); };
+  });
+  $('#rpToggle').onclick = async () => {
+    pop.style.display = 'none';
+    bumpRecent(emojiKey);
+    await api('/api/react?room=' + encodeURIComponent(state.room),
+      { form: { id: msgId, emoji: emojiKey } });
+    await pollMessages(true);
+  };
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('#reactionPopover') && !e.target.closest('[data-react]')) {
+    $('#reactionPopover').style.display = 'none';
+  }
+});
+
+// ---------- MINI PROFILE ----------
+async function openMiniProfile(username) {
+  const r = await fetch('/api/user?name=' + encodeURIComponent(username),
+    { credentials: 'same-origin' });
+  const j = await r.json();
+  if (!j.ok) { alert('Не удалось загрузить профиль'); return; }
+  const u = j.user;
+  const isSelf = u.username === state.user.username;
+  const canMod = state.isAdmin && !isSelf;
+  
+  openModal(
+    '<h3>Профиль</h3>' +
+    '<div class="row" style="margin-bottom:8px;">' +
+    (u.avatar
+      ? '<img src="/api/avatar?user=' + encodeURIComponent(u.username) +
+        '&v=' + Date.now() + '" style="width:64px;height:64px;border-radius:50%;object-fit:cover;">'
+      : '<div class="sb-avatar" style="width:64px;height:64px;font-size:24px;flex:none;">' +
+        initial(u.display) + '</div>') +
+    '<div style="flex:2;">' +
+    '<div style="font-weight:700;font-size:16px;">' + escapeHTML(u.display) +
+    ' <span style="color:var(--muted);font-size:12px;">@' + escapeHTML(u.username) + '</span>' +
+    (u.online ? ' <span class="presence-dot on" title="онлайн"></span>' : '') + '</div>' +
+    (u.status ? '<div style="font-size:12px;color:var(--muted);margin-top:4px;">' +
+      escapeHTML(u.status) + '</div>' : '') +
+    '</div></div>' +
+    (!isSelf
+      ? '<button class="primary" id="mpDm" style="margin-bottom:6px;">💬 Написать</button>'
+      : '<div class="hint" style="margin-bottom:6px;">Это вы</div>') +
+    (canMod 
+      ? '<div style="border-top:1px solid var(--line);padding-top:8px;margin-bottom:6px;">' +
+        '<div class="hint" style="margin-bottom:4px;">Модерация (как админ комнаты):</div>' +
+        '<button class="danger" id="mpKick" style="width:100%;margin-bottom:4px;">👢 Выгнать из комнаты</button>' +
+        '</div>' 
+      : '') +
+    '<div class="actions"><button class="ghost" onclick="closeModal()">Закрыть</button></div>'
+  );
+  
+  const dm = $('#mpDm');
+  if (dm) {
+    dm.onclick = async () => {
+      const r2 = await api('/api/dm', { form: { username: u.username } });
+      if (r2.ok) {
+        closeModal(); await refreshRooms(); await switchRoom(r2.room, true);
+      } else alert(r2.error || 'Ошибка');
+    };
+  }
+  
+  const kick = $('#mpKick');
+  if (kick) {
+    kick.onclick = async () => {
+      if (!confirm('Выгнать @' + u.username + ' из комнаты?')) return;
+      const r2 = await api('/api/room/kick', { form: { room: state.room, username: u.username } });
+      if (r2.ok) { closeModal(); await pollMessages(true); }
+      else alert(r2.error || 'Ошибка');
+    };
+  }
+}
+
+// ---------- LIGHTBOX ----------
+function openLightbox(src) {
+  const lb = $('#lightbox');
+  lb.querySelector('img').src = src;
+  lb.classList.add('show');
+}
+$('#lightbox').onclick = () => $('#lightbox').classList.remove('show');
+
+// ---------- CONTEXT MENUS ----------
+document.addEventListener('contextmenu', e => {
+  const msgEl = e.target.closest('.msg');
+  if (!msgEl) return;
+  e.preventDefault();
+  openCtxMenu(msgEl.dataset.id, e.clientX, e.clientY);
+});
+
+function openCtxMenu(id, x, y) {
+  const m = state.messages.find(mm => mm.id === id);
+  if (!m) return;
+  const mine = m.author === state.user.username;
+  const canEdit = !m.deleted && (mine || state.isAdmin);
+  const menu = $('#ctxMenu');
+  const items = [];
+  if (!m.deleted) {
+    items.push({ label: '↩ Ответить', fn: () => {
+      state.replyTo = id; showReplyBar(m); $('#input').focus();
+    }});
+    items.push({ label: '😊 Реакция', fn: () => {
+      state.emojiTarget = id; openEmoji();
+    }});
+    items.push({ label: '🔗 Скопировать ссылку', fn: () => copyMsgLink(id) });
+    items.push({ label: '➡ Переслать', fn: () => forwardPrompt(id) });
+    items.push({
+      label: m.pinned ? '📍 Открепить' : '📌 Закрепить',
+      fn: async () => {
+        const r = await api('/api/pin?room=' + encodeURIComponent(state.room),
+          { form: { id, pinned: m.pinned ? '0' : '1' } });
+        if (!r.ok) alert(r.error || 'Не удалось');
+        await pollMessages(true);
+      }
+    });
+  }
+  if (canEdit) {
+    items.push({ label: '✏ Изменить', fn: () => editPrompt(id) });
+    items.push({ label: '🗑 Удалить', fn: () => deleteConfirm(id), cls: 'danger' });
+  }
+  if (!items.length) return;
+  menu.innerHTML = items.map((it, i) =>
+    '<button data-i="' + i + '"' + (it.cls ? ' class="' + it.cls + '"' : '') + '>' +
+    it.label + '</button>').join('');
+  menu.style.display = 'block';
+  menu.style.left = Math.min(x, window.innerWidth - 240) + 'px';
+  menu.style.top = Math.min(y, window.innerHeight - 320) + 'px';
+  menu.querySelectorAll('button').forEach(btn => {
+    btn.onclick = () => { menu.style.display = 'none'; items[+btn.dataset.i].fn(); };
+  });
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('#ctxMenu')) $('#ctxMenu').style.display = 'none';
+  if (!e.target.closest('#roomCtxMenu')) $('#roomCtxMenu').style.display = 'none';
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    $('#ctxMenu').style.display = 'none';
+    $('#roomCtxMenu').style.display = 'none';
+    $('#mentionPicker').style.display = 'none';
+    $('#memberPicker').style.display = 'none';
+    $('#reactionPopover').style.display = 'none';
+    $('#lightbox').classList.remove('show');
+    closeEmoji(); closeStickers();
+    if ($('#modalRoot').innerHTML) closeModal();
+  }
+  if (e.key === 'Enter' && !e.shiftKey) {
+    const modal = document.querySelector('#modalRoot .modal');
+    if (modal && document.activeElement && modal.contains(document.activeElement)) {
+      const tag = document.activeElement.tagName;
+      if (tag === 'INPUT' && document.activeElement.id !== 'memberInput' && document.activeElement.id !== 'memberAdmins') {
+        const primary = modal.querySelector('.primary');
+        if (primary) { e.preventDefault(); primary.click(); }
+      }
+    }
+  }
+});
+
+async function copyMsgLink(id) {
+  const url = location.origin + '/?room=' + encodeURIComponent(state.room) + '&msg=' + id;
+  try { await navigator.clipboard.writeText(url); }
+  catch { prompt('Скопируйте ссылку:', url); }
+}
+
+function editPrompt(id) {
+  const m = state.messages.find(x => x.id === id);
+  if (!m) return;
+  const nt = prompt('Новый текст:', m.text || '');
+  if (nt !== null && nt.trim() && nt.trim() !== m.text) {
+    api('/api/edit?room=' + encodeURIComponent(state.room), { form: { id, text: nt.trim() } })
+      .then(() => pollMessages(true));
+  }
+}
+function deleteConfirm(id) {
+  if (!confirm('Удалить сообщение?')) return;
+  api('/api/delete?room=' + encodeURIComponent(state.room), { form: { id } })
+    .then(() => pollMessages(true));
+}
+function forwardPrompt(id) {
+  const to = prompt('Переслать в комнату (имя):', 'general');
+  if (!to || !to.trim()) return;
+  api('/api/forward?room=' + encodeURIComponent(state.room),
+    { form: { id, to: to.trim() } })
+    .then(r => {
+      if (!r.ok) alert(r.error || 'Не удалось');
+      else if (to.trim() === state.room) pollMessages(true);
+      else { alert('Переслано в #' + to.trim()); refreshRooms(); }
+    });
+}
+
+function bumpRecent(emoji) {
+  const arr = state.recentEmojis.filter(e => e !== emoji);
+  arr.unshift(emoji);
+  state.recentEmojis = arr.slice(0, 12);
+  localStorage.setItem('recentEmojis', JSON.stringify(state.recentEmojis));
+}
+
+// ---------- REPLY ----------
+function showReplyBar(msg) {
+  const bar = $('#replyBar');
+  bar.style.display = 'block';
+  bar.innerHTML = '<b>Ответ ' + escapeHTML(authorName(msg)) + ':</b> ' +
+    escapeHTML((msg.text || '[вложение]').slice(0, 90)) +
+    ' <button id="cancelReply" title="Отменить">✕</button>';
+  $('#cancelReply').onclick = clearReply;
+}
+function clearReply() {
+  state.replyTo = null;
+  $('#replyBar').style.display = 'none';
+  $('#replyBar').innerHTML = '';
+}
+
+// ---------- SEND ----------
+async function sendMessage() {
+  if (!state.user || !state.canWrite) return;
+  const text = $('#input').value.trim();
+  if (!text) return;
+  const form = { text };
+  if (state.replyTo) form.reply_to = state.replyTo;
+  const r = await api('/api/send?room=' + encodeURIComponent(state.room), { form });
+  if (r.ok) {
+    $('#input').value = ''; clearReply();
+    hideMentionPicker();
+    await pollMessages(true);
+  } else alert(r.error || 'Не удалось отправить');
+}
+$('#sendBtn').onclick = sendMessage;
+$('#input').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+$('#input').addEventListener('input', () => {
+  if (!state.user) return;
+  updateMentionPicker();
+  const now = Date.now();
+  if (now - state.lastTypingSent > 1500) {
+    state.lastTypingSent = now;
+    api('/api/typing?room=' + encodeURIComponent(state.room), { form: {} });
+  }
+});
+
+// ---------- PASTE IMAGE FROM CLIPBOARD ----------
+document.addEventListener('paste', async (e) => {
+  if (!state.user || !state.canWrite) return;
+  
+  const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+  let files = [];
+  for (let i = 0; i < items.length; i++) {
+    if (items[i].type.indexOf('image') !== -1) {
+      const file = items[i].getAsFile();
+      if (file) files.push(file);
+    }
+  }
+  
+  if (files.length > 0) {
+    e.preventDefault();
+    previewAndUpload(files);
+  }
+});
+
+// ---------- MENTION AUTOCOMPLETE ----------
+let mentionQuery = '';
+async function updateMentionPicker() {
+  const inp = $('#input');
+  const pos = inp.selectionStart;
+  const before = inp.value.slice(0, pos);
+  const mm = before.match(/@([A-Za-z0-9_.\-]*)$/);
+  if (!mm) { hideMentionPicker(); return; }
+  const q = mm[1];
+  if (q === mentionQuery && $('#mentionPicker').style.display === 'block') return;
+  mentionQuery = q;
+  const r = await fetch('/api/users?q=' + encodeURIComponent(q) +
+    '&in_room=' + encodeURIComponent(state.room), { credentials:'same-origin' });
+  const j = await r.json();
+  if (!j.ok) return;
+  const list = (j.users || []).filter(u => u.username !== state.user.username).slice(0, 8);
+  if (!list.length) { hideMentionPicker(); return; }
+  const picker = $('#mentionPicker');
+  picker.innerHTML = list.map((u, i) =>
+    '<div data-u="' + escapeHTML(u.username) + '" class="mention-item' +
+    (i === 0 ? ' active' : '') + '">' +
+    '<b>@' + escapeHTML(u.username) + '</b> ' +
+    '<span style="color:var(--muted);font-size:11px">' + escapeHTML(u.display) + '</span></div>'
+  ).join('');
+  picker.style.display = 'block';
+  const rect = $('#composer').getBoundingClientRect();
+  picker.style.left = Math.max(10, rect.left) + 'px';
+  picker.style.bottom = (window.innerHeight - rect.top + 4) + 'px';
+  picker.querySelectorAll('.mention-item').forEach(el => {
+    el.onclick = () => insertMention(el.dataset.u);
+  });
+}
+function hideMentionPicker() {
+  $('#mentionPicker').style.display = 'none';
+  mentionQuery = '';
+}
+function insertMention(username) {
+  const inp = $('#input');
+  const pos = inp.selectionStart;
+  const before = inp.value.slice(0, pos);
+  const m = before.match(/@([A-Za-z0-9_.\-]*)$/);
+  if (!m) return;
+  const start = pos - m[0].length;
+  const after = inp.value.slice(pos);
+  inp.value = inp.value.slice(0, start) + '@' + username + ' ' + after;
+  inp.selectionStart = inp.selectionEnd = start + username.length + 2;
+  hideMentionPicker();
+  inp.focus();
+}
+
+// ---------- MEMBER AUTOCOMPLETE ----------
+function setupMemberAutocomplete(inputId) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  let query = '';
+  
+  const hide = () => {
+    $('#memberPicker').style.display = 'none';
+    query = '';
+  };
+
+  inp.addEventListener('input', async () => {
+    const pos = inp.selectionStart;
+    const before = inp.value.slice(0, pos);
+    const parts = before.split(/[\s,]+/);
+    const lastWord = parts[parts.length - 1].replace(/^@/, '');
+    
+    if (lastWord.length < 1) { hide(); return; }
+    
+    query = lastWord;
+    const r = await fetch('/api/users?q=' + encodeURIComponent(query), { credentials: 'same-origin' });
+    const j = await r.json();
+    if (!j.ok || !j.users.length) { hide(); return; }
+    
+    const list = j.users.filter(u => u.username !== state.user.username).slice(0, 8);
+    if (!list.length) { hide(); return; }
+    
+    const picker = $('#memberPicker');
+    picker.innerHTML = list.map((u, i) =>
+      '<div data-u="' + escapeHTML(u.username) + '" class="mention-item' +
+      (i === 0 ? ' active' : '') + '">' +
+      '<b>@' + escapeHTML(u.username) + '</b> <span style="color:var(--muted);font-size:11px">' +
+      escapeHTML(u.display) + '</span></div>'
+    ).join('');
+    
+    picker.style.display = 'block';
+    const rect = inp.getBoundingClientRect();
+    picker.style.left = rect.left + 'px';
+    picker.style.top = (rect.bottom + 4) + 'px';
+    picker.style.width = Math.max(200, rect.width) + 'px';
+    
+    picker.querySelectorAll('.mention-item').forEach(el => {
+      el.onclick = () => {
+        const uname = el.dataset.u;
+        const newParts = [...parts.slice(0, -1), '@' + uname + ''];
+        inp.value = newParts.join(', ') + ', ';
+        inp.focus();
+        hide();
+      };
+    });
+  });
+
+  inp.addEventListener('blur', () => {
+    setTimeout(hide, 150);
+  });
+}
+
+// ---------- EMOJI PICKER ----------
+const EMOJIS = '😀 😁 😂 🤣 😃 😄 😅 😆 😉 😊 😋 😎 😍 😘 🥰 😗 😙 😚 🙂 🤗 🤩 🤔 🤨 😐 😑 😶 🙄 😏 😣 😥 😮 🤐 😯 😪 😫 😴 😌 😛 😜 😝 🤤 😒 😓 😔 😕 🙃 🤑 😲 🙁 😖 😞 😟 😤 😢 😭 😦 😧 😨 😩 🤯 😬 😰 😱 🥵 🥶 😳 🤪 😵 🥴 😠 😡 🤬 😷 🤒 🤕 🤢 🤮 🤧 😇 🥳 🥺 🤠 🤡 🤥 🤫 🤭 🧐 🤓 👍 👎 👏 🙏 ✌️ 🤝 💪 ❤️ 🔥 💯 ✨ 🎉 🎊 🍺 ☕ 🍕 🍔 🍰 🎂'.split(' ');
+
+function renderEmojiPicker() {
+  const custom = Object.keys(state.customEmojiMeta).map(name =>
+    '<span data-custom="' + escapeHTML(name) + '" title=":' + escapeHTML(name) + ':">' +
+    '<img src="/api/custom_emoji_img?name=' + encodeURIComponent(name) + '"></span>'
+  ).join('');
+  let html = '';
+  if (custom) {
+    html += '<div class="divider">Кастомные</div>' + custom;
+    html += '<div class="divider">Стандартные</div>';
+  }
+  html += EMOJIS.map(e => '<span>' + e + '</span>').join('');
+  $('#emoji').innerHTML = html;
+}
+$('#emoji').innerHTML = EMOJIS.map(e => '<span>' + e + '</span>').join('');
+
+function openEmoji() {
+  $('#stickerPanel').style.display = 'none';
+  $('#emoji').style.display = 'grid';
+}
+function closeEmoji() { $('#emoji').style.display = 'none'; }
+$('#emojiBtn').onclick = e => {
+  e.stopPropagation();
+  state.emojiTarget = null;
+  if ($('#emoji').style.display === 'grid') closeEmoji(); else openEmoji();
+};
+$('#emoji').addEventListener('click', async e => {
+  e.stopPropagation();
+  const custom = e.target.closest('[data-custom]');
+  if (custom) {
+    const key = ':' + custom.dataset.custom + ':';
+    bumpRecent(key); closeEmoji();
+    if (state.emojiTarget) {
+      const id = state.emojiTarget; state.emojiTarget = null;
+      await api('/api/react?room=' + encodeURIComponent(state.room), { form: { id, emoji: key } });
+      await pollMessages(true);
+    } else {
+      $('#input').value += key + ' ';
+      $('#input').focus();
+    }
+    return;
+  }
+  if (e.target.tagName !== 'SPAN') return;
+  const emoji = e.target.textContent;
+  bumpRecent(emoji); closeEmoji();
+  if (state.emojiTarget) {
+    const id = state.emojiTarget; state.emojiTarget = null;
+    await api('/api/react?room=' + encodeURIComponent(state.room), { form: { id, emoji } });
+    await pollMessages(true);
+  } else {
+    $('#input').value += emoji;
+    $('#input').focus();
+  }
+});
+
+// ---------- STICKERS ----------
+async function openStickers() {
+  $('#emoji').style.display = 'none';
+  const p = $('#stickerPanel');
+  p.style.display = 'block';
+  p.innerHTML =
+    '<div class="st-head">🎨 Стикеры <button class="ghost" id="stUploadBtn">＋ Загрузить</button></div>' +
+    '<div class="st-tabs">' +
+    '<button class="ghost active" id="stTabStickers">Стикеры</button>' +
+    '<button class="ghost" id="stTabEmoji">Эмодзи</button></div>' +
+    '<div id="stBody"></div>';
+  $('#stUploadBtn').onclick = uploadSticker;
+  $('#stTabStickers').onclick = () => { 
+    $('#stTabStickers').classList.add('active');
+    $('#stTabEmoji').classList.remove('active'); renderStickersBody(); 
+  };
+  $('#stTabEmoji').onclick = () => { 
+    $('#stTabEmoji').classList.add('active');
+    $('#stTabStickers').classList.remove('active'); renderCEmojiBody(); 
+  };
+  await renderStickersBody();
+}
+async function renderStickersBody() {
+  const body = $('#stBody');
+  const r = await fetch('/api/stickers', { credentials:'same-origin' });
+  const j = await r.json();
+  if (!j.ok || !j.stickers.length) {
+    body.innerHTML = '<div style="color:var(--muted);font-size:12px;padding:12px;">Стикеров пока нет</div>';
+    return;
+  }
+  body.innerHTML = '<div class="grid">' + j.stickers.map(s => {
+    const canDel = s.by === state.user.username || state.isAdmin;
+    return '<div class="sitem">' +
+      '<img data-sticker="' + escapeHTML(s.name) + '" src="/api/sticker?name=' +
+      encodeURIComponent(s.name) + '">' +
+      (canDel ? '<button class="del" data-del="' + escapeHTML(s.name) + '" title="Удалить">✕</button>' : '') +
+      '</div>';
+  }).join('') + '</div>';
+  body.querySelectorAll('img[data-sticker]').forEach(img => {
+    img.onclick = async () => {
+      const name = img.dataset.sticker;
+      $('#stickerPanel').style.display = 'none';
+      const rr = await api('/api/sticker/send?room=' + encodeURIComponent(state.room),
+        { form: { name } });
+      if (!rr.ok) alert(rr.error || 'Не удалось');
+      else await pollMessages(true);
+    };
+  });
+  body.querySelectorAll('button[data-del]').forEach(btn => {
+    btn.onclick = async (ev) => {
+      ev.stopPropagation();
+      if (!confirm('Удалить стикер?')) return;
+      const rr = await api('/api/stickers/delete', { form: { name: btn.dataset.del } });
+      if (rr.ok) await renderStickersBody();
+      else alert(rr.error || 'Ошибка');
+    };
+  });
+}
+function renderCEmojiBody() {
+  const body = $('#stBody');
+  const names = Object.keys(state.customEmojiMeta);
+  let html = '<div class="hint" style="margin-bottom:6px;">Файл ≤ 512 КБ, имя = <code>:имя:</code></div>' +
+    '<input type="file" id="cemojiFile" accept="image/*" style="margin-bottom:6px;">' +
+    '<input id="cemojiName" placeholder="имя (a-z0-9_-)" style="margin-bottom:6px;">' +
+    '<button class="ghost" id="cemojiUpload" style="margin-bottom:8px;width:100%">Загрузить эмодзи</button>';
+  if (!names.length) {
+    html += '<div style="color:var(--muted);font-size:12px;">Пока нет</div>';
+  } else {
+    html += '<div class="grid">' + names.map(name => {
+      const canDel = (state.customEmojiMeta[name].by === state.user.username) || state.isAdmin;
+      return '<div class="sitem">' +
+        '<img data-cemoji="' + escapeHTML(name) + '" src="/api/custom_emoji_img?name=' +
+        encodeURIComponent(name) + '">' +
+        (canDel ? '<button class="del" data-cdel="' + escapeHTML(name) + '" title="Удалить">✕</button>' : '') +
+        '</div>';
+    }).join('') + '</div>';
+  }
+  body.innerHTML = html;
+  $('#cemojiUpload').onclick = async () => {
+    const f = $('#cemojiFile').files[0];
+    if (!f) { alert('Выберите файл'); return; }
+    const fd = new FormData();
+    fd.append('file', f);
+    fd.append('name', $('#cemojiName').value.trim());
+    const r = await apiForm('/api/custom_emoji/upload', fd);
+    if (r.ok) { await loadCustomEmoji(); renderCEmojiBody(); }
+    else alert(r.error || 'Ошибка');
+  };
+  body.querySelectorAll('img[data-cemoji]').forEach(img => {
+    img.onclick = () => {
+      const key = ':' + img.dataset.cemoji + ':';
+      $('#stickerPanel').style.display = 'none';
+      $('#input').value += key + ' ';
+      $('#input').focus();
+    };
+  });
+  body.querySelectorAll('button[data-cdel]').forEach(btn => {
+    btn.onclick = async (ev) => {
+      ev.stopPropagation();
+      if (!confirm('Удалить эмодзи?')) return;
+      const rr = await api('/api/custom_emoji/delete', { form: { name: btn.dataset.cdel } });
+      if (rr.ok) { await loadCustomEmoji(); renderCEmojiBody(); }
+      else alert(rr.error || 'Ошибка');
+    };
+  });
+}
+function closeStickers() { $('#stickerPanel').style.display = 'none'; }
+$('#stickerBtn').onclick = e => {
+  e.stopPropagation();
+  if ($('#stickerPanel').style.display === 'block') closeStickers();
+  else openStickers();
+};
+async function uploadSticker() {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    const fd = new FormData(); fd.append('file', f);
+    const r = await apiForm('/api/stickers/upload', fd);
+    if (r.ok) await renderStickersBody();
+    else alert(r.error || 'Не удалось загрузить стикер');
+  };
+  inp.click();
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('#emoji') && !e.target.closest('#emojiBtn') &&
+      !e.target.closest('#stickerPanel') && !e.target.closest('#stickerBtn') &&
+      !e.target.closest('#mentionPicker') && !e.target.closest('#input') &&
+      !e.target.closest('#memberPicker') && !e.target.closest('.actions')) {
+    closeEmoji(); closeStickers();
+  }
+});
+
+// ---------- FILES ----------
+async function compressImage(file, maxDim = 1600, quality = 0.85) {
+  if (!file.type.startsWith('image/')) return file;
+  if (!/image\/(jpeg|png|webp)$/.test(file.type)) return file;
+  if (file.size < 300 * 1024) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const ratio = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * ratio);
+    const h = Math.round(bmp.height * ratio);
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    canvas.getContext('2d').drawImage(bmp, 0, 0, w, h);
+    try { bmp.close(); } catch {}
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', quality));
+    if (!blob) return file;
+    return new File([blob], file.name.replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' });
+  } catch { return file; }
+}
+
+async function previewAndUpload(files) {
+  files = Array.from(files);
+  if (!files.length) return;
+  const items = files.map(f => ({
+    file: f,
+    isImg: f.type.startsWith('image/'),
+    url: f.type.startsWith('image/') ? URL.createObjectURL(f) : '',
+  }));
+  openModal(
+    '<h3>Отправить файл' + (files.length > 1 ? 'ы (' + files.length + ')' : '') + '</h3>' +
+    '<div class="files" id="fpList">' +
+    items.map((it, i) =>
+      '<div class="fitem">' +
+      (it.isImg ? '<img src="' + it.url + '">' : '<div style="font-size:24px;padding:0 8px;">📎</div>') +
+      '<div style="flex:1;min-width:0;">' +
+      '<div class="fname">' + escapeHTML(it.file.name) + '</div>' +
+      '<div class="fsize">' + fmtSize(it.file.size) + '</div></div></div>'
+    ).join('') + '</div>' +
+    '<input id="fpCaption" placeholder="Подпись (необязательно)">' +
+    '<div class="hint">Изображения будут сжаты перед отправкой (макс. 1600px, JPEG).</div>' +
+    '<div class="actions"><button class="ghost" onclick="closeModal()">Отмена</button>' +
+    '<button class="primary" id="fpSend">Отправить</button></div>'
+  );
+  $('#fpSend').onclick = async () => {
+    const caption = $('#fpCaption').value.trim();
+    const btn = $('#fpSend'); btn.disabled = true; btn.textContent = 'Загрузка…';
+    let okCount = 0;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      let file = it.file;
+      try { file = await compressImage(file); } catch {}
+      const fd = new FormData();
+      fd.append('file', file);
+      if (i === 0 && caption) fd.append('caption', caption);
+      const r = await apiForm('/api/upload?room=' + encodeURIComponent(state.room), fd);
+      if (r.ok) okCount++;
+    }
+    items.forEach(it => { if (it.url) URL.revokeObjectURL(it.url); });
+    closeModal();
+    if (okCount) await pollMessages(true);
+    else alert('Не удалось загрузить');
+  };
+  $('#fpCaption').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); $('#fpSend').click(); }
+  });
+}
+
+$('#fileBtn').onclick = () => $('#fileInput').click();
+$('#fileInput').onchange = async () => {
+  const files = $('#fileInput').files;
+  $('#fileInput').value = '';
+  if (!files.length) return;
+  previewAndUpload(files);
+};
+
+let dragN = 0;
+document.addEventListener('dragenter', e => {
+  e.preventDefault();
+  if (!state.user || !state.canWrite) return;
+  dragN++; $('#dropzone').classList.add('show');
+});
+document.addEventListener('dragleave', e => {
+  e.preventDefault(); dragN--;
+  if (dragN <= 0) { dragN = 0; $('#dropzone').classList.remove('show'); }
+});
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', async e => {
+  e.preventDefault();
+  dragN = 0; $('#dropzone').classList.remove('show');
+  if (!state.user || !state.canWrite) return;
+  const files = e.dataTransfer.files;
+  if (!files.length) return;
+  previewAndUpload(files);
+});
+
+// ---------- POLL CREATE ----------
+$('#pollBtn').onclick = async () => {
+  if (!state.canWrite) return;
+  const q = prompt('Вопрос опроса:'); if (!q) return;
+  const opts = [];
+  for (let i = 0; i < 8; i++) {
+    const o = prompt('Вариант ' + (i+1) + ' (пусто — завершить):');
+    if (!o || !o.trim()) break;
+    opts.push(o.trim());
+  }
+  if (opts.length < 2) { alert('Нужно минимум 2 варианта'); return; }
+  const form = new URLSearchParams();
+  form.append('text', q);
+  opts.forEach(o => form.append('option', o));
+  await fetch('/api/poll?room=' + encodeURIComponent(state.room),
+    { method:'POST', credentials:'same-origin',
+      headers: {'Content-Type':'application/x-www-form-urlencoded'}, body: form });
+  await pollMessages(true);
+};
+
+// ---------- MODALS ----------
+function closeModal() {
+  document.querySelectorAll('#modalRoot .modal img').forEach(img => {
+    if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
+  });
+  $('#modalRoot').innerHTML = '';
+}
+function openModal(html) {
+  $('#modalRoot').innerHTML = '<div class="modal-bg"><div class="modal">' + html + '</div></div>';
+  $('#modalRoot').querySelector('.modal-bg').addEventListener('click', e => {
+    if (e.target.classList.contains('modal-bg')) closeModal();
+  });
+}
+
+// ---------- PROFILE ----------
+$('#profileBtn').onclick = () => {
+  const u = state.user;
+  const name = u.display || u.username;
+  openModal(
+    '<h3>Профиль</h3>' +
+    '<div class="row"><div class="sb-avatar" id="profAv" style="width:56px;height:56px;font-size:20px;flex:none;"></div>' +
+    '<div style="flex:2">' +
+    '<label>Отображаемое имя</label>' +
+    '<input id="profDisplay" value="' + escapeHTML(u.display || '') +
+    '" placeholder="' + escapeHTML(u.username) + '"></div></div>' +
+    '<label>Статус</label>' +
+    '<input id="profStatus" value="' + escapeHTML(u.status || '') +
+    '" placeholder="например, «На паре 📚»" maxlength="80">' +
+    '<label>Аватар</label>' +
+    '<input type="file" id="profAvatar" accept="image/*">' +
+    '<div class="hint">Логин: <b>' + escapeHTML(u.username) + '</b></div>' +
+    '<div style="margin-top:8px;border-top:1px solid var(--line);padding-top:10px;">' +
+    '<button class="ghost" id="changePwBtn" style="width:100%">🔑 Сменить пароль</button></div>' +
+    '<div class="actions"><button class="ghost" onclick="closeModal()">Отмена</button>' +
+    '<button class="primary" id="profSave">Сохранить</button></div>'
+  );
+  const avEl = $('#profAv');
+  if (u.avatar) {
+    avEl.innerHTML = '<img src="/api/avatar?user=' + encodeURIComponent(u.username) +
+      '&v=' + Date.now() + '" style="width:100%;height:100%;object-fit:cover;">';
+  } else { avEl.textContent = initial(name); }
+  $('#profAvatar').onchange = () => {
+    const f = $('#profAvatar').files[0]; if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      avEl.innerHTML = '<img src="' + reader.result +
+        '" style="width:100%;height:100%;object-fit:cover;">';
+    };
+    reader.readAsDataURL(f);
+  };
+  $('#profSave').onclick = async () => {
+    const fd = new FormData();
+    fd.append('display', $('#profDisplay').value.trim());
+    fd.append('status', $('#profStatus').value.trim());
+    const f = $('#profAvatar').files[0];
+    if (f) fd.append('avatar', f);
+    const r = await apiForm('/api/profile', fd);
+    if (r.ok) {
+      state.user = r.user; updateMeHeader(); closeModal();
+      await pollMessages(true);
+    } else alert(r.error || 'Не удалось сохранить');
+  };
+  $('#changePwBtn').onclick = openChangePw;
+};
+
+$('#myProfileTrigger').onclick = () => openMiniProfile(state.user.username);
+$('#myAvatarEl').onclick = () => openMiniProfile(state.user.username);
+
+function openChangePw() {
+  openModal(
+    '<h3>Сменить пароль</h3>' +
+    '<input type="password" id="pwOld" placeholder="Старый пароль">' +
+    '<input type="password" id="pwNew" placeholder="Новый пароль (мин. 4)">' +
+    '<input type="password" id="pwNew2" placeholder="Повторите новый">' +
+    '<div class="actions"><button class="ghost" onclick="closeModal()">Отмена</button>' +
+    '<button class="primary" id="pwSave">Сохранить</button></div>'
+  );
+  $('#pwSave').onclick = async () => {
+    const o = $('#pwOld').value, n = $('#pwNew').value, n2 = $('#pwNew2').value;
+    if (!n || n.length < 4) { alert('Новый пароль минимум 4 символа'); return; }
+    if (n !== n2) { alert('Пароли не совпадают'); return; }
+    const r = await api('/api/password', { form: { old: o, new: n } });
+    if (r.ok) { alert('Пароль изменён'); closeModal(); }
+    else alert(r.error || 'Ошибка');
+  };
+}
+
+// ---------- CREATE ROOM ----------
+$('#newRoomBtn').onclick = () => {
+  openModal(
+    '<h3>Новая комната</h3>' +
+    '<label>Название</label>' +
+    '<input id="crName" placeholder="team-chat" maxlength="60">' +
+    '<label>Тип</label>' +
+    '<select id="crType"><option value="group">👥 Группа (все пишут)</option>' +
+    '<option value="channel">📢 Канал (пишут админы)</option></select>' +
+    '<div class="cb-row" style="margin:6px 0;">' +
+    '<input type="checkbox" id="crPrivate">' +
+    '<label for="crPrivate" style="cursor:pointer;margin:0;">Приватная комната (только для участников)</label>' +
+    '</div>' +
+    '<label>Участники (через запятую, подсказки при вводе @)</label>' +
+    '<input id="crMembers" placeholder="alice, bob">' +
+    '<div class="hint">Добавлять можно только по @юзернейму</div>' +
+    '<div class="actions"><button class="ghost" onclick="closeModal()">Отмена</button>' +
+    '<button class="primary" id="crOk">Создать</button></div>'
+  );
+  setupMemberAutocomplete('crMembers');
+  $('#crOk').onclick = async () => {
+    const name = $('#crName').value.trim();
+    const type = $('#crType').value;
+    const isPriv = $('#crPrivate').checked ? '1' : '0';
+    const members = $('#crMembers').value.split(',').map(s => s.trim().replace(/^@/, '')).filter(Boolean);
+    if (!name) { alert('Введи название'); return; }
+    const form = new URLSearchParams();
+    form.append('name', name); form.append('type', type); form.append('private', isPriv);
+    members.forEach(m => form.append('members', m));
+    const r = await fetch('/api/room/create',
+      { method:'POST', credentials:'same-origin',
+        headers: {'Content-Type':'application/x-www-form-urlencoded'}, body: form })
+      .then(x => x.json()).catch(() => ({ok:false}));
+    if (r.ok) { closeModal(); await refreshRooms(); await switchRoom(r.room, true); }
+    else alert(r.error || 'Не удалось создать');
+  };
+};
+
+// ---------- NEW DM ----------
+$('#newDmBtn').onclick = () => {
+  openModal(
+    '<h3>Написать в ЛС</h3>' +
+    '<div class="hint">Введите @юзернейм или отображаемое имя</div>' +
+    '<input id="dmQ" placeholder="@username…" autofocus>' +
+    '<div id="dmList" style="max-height:320px;overflow-y:auto;"></div>' +
+    '<div class="actions"><button class="ghost" onclick="closeModal()">Отмена</button></div>'
+  );
+  const render = async () => {
+    const q = $('#dmQ').value.trim().replace(/^@/, '');
+    const r = await fetch('/api/users?q=' + encodeURIComponent(q),
+      { credentials:'same-origin' });
+    const j = await r.json();
+    const list = $('#dmList');
+    if (!j.ok) { list.innerHTML = ''; return; }
+    const users = (j.users || []).filter(u => u.username !== state.user.username);
+    if (!users.length) {
+      list.innerHTML = '<div style="color:var(--muted);padding:12px;">Никого не найдено</div>';
+      return;
+    }
+    list.innerHTML = users.map(u =>
+      '<div class="user-row" data-u="' + escapeHTML(u.username) + '" style="cursor:pointer;">' +
+      (u.avatar
+        ? '<img src="/api/avatar?user=' + encodeURIComponent(u.username) +
+          '" style="width:32px;height:32px;border-radius:50%;object-fit:cover;">'
+        : '<div class="sb-avatar" style="width:32px;height:32px;">' +
+          initial(u.display) + '</div>') +
+      '<div style="flex:1;min-width:0;">' +
+      '<div style="font-weight:600;">' +
+      (u.online ? '<span class="presence-dot on"></span> ' : '') +
+      escapeHTML(u.display) + '</div>' +
+      '<div class="sub">@' + escapeHTML(u.username) +
+      (u.status ? ' · ' + escapeHTML(u.status) : '') + '</div></div>' +
+      '<button class="ghost">💬</button></div>'
+    ).join('');
+    list.querySelectorAll('.user-row').forEach(row => {
+      row.onclick = async () => {
+        const r2 = await api('/api/dm', { form: { username: row.dataset.u } });
+        if (r2.ok) {
+          closeModal(); await refreshRooms(); await switchRoom(r2.room, true);
+        } else alert(r2.error || 'Ошибка');
+      };
+    });
+  };
+  $('#dmQ').addEventListener('input', render);
+  $('#dmQ').addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      const first = $('#dmList .user-row');
+      if (first) first.click();
+    }
+  });
+  render();
+  setTimeout(() => $('#dmQ').focus(), 30);
+};
+
+// ---------- USERS LIST ----------
+$('#usersBtn').onclick = () => {
+  openModal(
+    '<h3>Пользователи</h3>' +
+    '<input id="usrQ" placeholder="Поиск по @юзернейму или имени…">' +
+    '<div id="usrList" style="max-height:420px;overflow-y:auto;"></div>' +
+    '<div class="actions"><button class="ghost" onclick="closeModal()">Закрыть</button></div>'
+  );
+  const render = async () => {
+    const q = $('#usrQ').value.trim().replace(/^@/, '');
+    const r = await fetch('/api/users?q=' + encodeURIComponent(q),
+      { credentials:'same-origin' });
+    const j = await r.json();
+    const list = $('#usrList');
+    if (!j.ok || !j.users.length) {
+      list.innerHTML = '<div style="color:var(--muted);padding:16px;">Никого не найдено</div>';
+      return;
+    }
+    list.innerHTML = j.users.map(u => {
+      const isMe = u.username === state.user.username;
+      return '<div class="user-row">' +
+        (u.avatar
+          ? '<img src="/api/avatar?user=' + encodeURIComponent(u.username) +
+            '" style="width:32px;height:32px;border-radius:50%;object-fit:cover;">'
+          : '<div class="sb-avatar" style="width:32px;height:32px;">' +
+            initial(u.display) + '</div>') +
+        '<div style="flex:1;min-width:0;cursor:pointer;" data-profile="' +
+        escapeHTML(u.username) + '">' +
+        '<div style="font-weight:600;">' +
+        (u.online ? '<span class="presence-dot on"></span> ' : '<span class="presence-dot"></span> ') +
+        escapeHTML(u.display) + '</div>' +
+        '<div class="sub">@' + escapeHTML(u.username) +
+        (u.status ? ' · ' + escapeHTML(u.status) : '') + '</div></div>' +
+        (isMe ? '<span style="color:var(--muted);font-size:11px;">вы</span>' :
+          '<button class="ghost" data-dm="' + escapeHTML(u.username) + '">💬</button>') +
+        '</div>';
+    }).join('');
+    list.querySelectorAll('[data-dm]').forEach(b => {
+      b.onclick = async () => {
+        const r2 = await api('/api/dm', { form: { username: b.dataset.dm } });
+        if (r2.ok) {
+          closeModal(); await refreshRooms(); await switchRoom(r2.room, true);
+        } else alert(r2.error || 'Ошибка');
+      };
+    });
+    list.querySelectorAll('[data-profile]').forEach(el => {
+      el.onclick = () => openMiniProfile(el.dataset.profile);
+    });
+  };
+  $('#usrQ').addEventListener('input', render);
+  render();
+  setTimeout(() => $('#usrQ').focus(), 30);
+};
+
+// ---------- ONLINE USERS MODAL ----------
+$('#online').onclick = () => {
+  if (!state.presenceMap.size) return;
+  const rows = Array.from(state.presenceMap.entries()).map(([username, info]) =>
+    '<div class="user-row">' +
+    '<div class="sb-avatar" style="width:32px;height:32px;">' +
+    initial(info.display) + '</div>' +
+    '<div style="flex:1;min-width:0;">' +
+    '<div style="font-weight:600;"><span class="presence-dot on"></span> ' +
+    escapeHTML(info.display) + '</div>' +
+    '<div class="sub">@' + escapeHTML(username) +
+    (info.status ? ' · ' + escapeHTML(info.status) : '') + '</div></div>' +
+    (username !== state.user.username
+      ? '<button class="ghost" data-dm="' + escapeHTML(username) + '">💬</button>'
+      : '<span style="color:var(--muted);font-size:11px;">вы</span>') +
+    '</div>'
+  ).join('');
+  openModal(
+    '<h3>Онлайн (' + state.presenceMap.size + ')</h3>' +
+    '<div>' + rows + '</div>' +
+    '<div class="actions"><button class="ghost" onclick="closeModal()">Закрыть</button></div>'
+  );
+  document.querySelectorAll('#modalRoot [data-dm]').forEach(b => {
+    b.onclick = async () => {
+      const r2 = await api('/api/dm', { form: { username: b.dataset.dm } });
+      if (r2.ok) {
+        closeModal(); await refreshRooms(); await switchRoom(r2.room, true);
+      } else alert(r2.error || 'Ошибка');
+    };
+  });
+};
+
+// ---------- LEAVE ROOM ----------
+$('#leaveRoomBtn').onclick = async () => {
+  if (!state.meta) return;
+  const isDm = state.meta.type === 'dm';
+  const label = isDm ? 'скрыть переписку из своего списка' : 'покинуть комнату';
+  if (!confirm('Точно ' + label + '?')) return;
+  const r = await api('/api/room/leave', { form: { room: state.room } });
+  if (r.ok) {
+    await refreshRooms();
+    if (state.rooms.length) await switchRoom(state.rooms[0].name, true);
+    else await switchRoom('general', true);
+  } else alert(r.error || 'Не удалось');
+};
+
+// ---------- ROOM SETTINGS ----------
+$('#roomSettingsBtn').onclick = () => {
+  const m = state.meta;
+  if (!m || m.type === 'dm') return;
+  const isOwner = m.owner === state.user.username;
+  const membersList = (m.members || []).filter(u => u !== m.owner);
+  const chips = membersList.map(u =>
+    '<span class="chip">' + escapeHTML(u) +
+    (isOwner || state.isAdmin
+      ? ' <button data-kick="' + escapeHTML(u) + '" title="Исключить">✕</button>' : '') +
+    '</span>'
+  ).join('');
+  openModal(
+    '<h3>Настройки #' + escapeHTML(state.room) + '</h3>' +
+    '<div class="hint">Тип: ' + escapeHTML(m.type) +
+    ', владелец: <b>' + escapeHTML(m.owner || '—') + '</b></div>' +
+    '<label>Участники (через запятую, пусто = открытая)</label>' +
+    '<input id="rmMembers" value="' +
+    escapeHTML((m.members || []).filter(u => u !== m.owner).join(', ')) + '">' +
+    (chips ? '<div style="margin-top:4px;">' + chips + '</div>' : '') +
+    '<label style="margin-top:8px;">Админы (через запятую)</label>' +
+    '<input id="rmAdmins" value="' +
+    escapeHTML((m.admins || []).filter(u => u !== m.owner).join(', ')) + '">' +
+    (isOwner
+      ? '<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px;">' +
+        '<button class="ghost" id="rmTransfer">👑 Передать владение</button>' +
+        '<button class="danger" id="rmDelete">🗑 Удалить комнату</button></div>'
+      : '') +
+    '<div class="actions"><button class="ghost" onclick="closeModal()">Отмена</button>' +
+    '<button class="primary" id="rmSave">Сохранить</button></div>'
+  );
+  setupMemberAutocomplete('rmMembers');
+  setupMemberAutocomplete('rmAdmins');
+  
+  $('#rmSave').onclick = async () => {
+    const form = new URLSearchParams();
+    form.append('room', state.room);
+    const mem = $('#rmMembers').value.split(',').map(s => s.trim().replace(/^@/, '')).filter(Boolean);
+    if (mem.length === 0) form.append('members', '');
+    else mem.forEach(x => form.append('members', x));
+    const adm = $('#rmAdmins').value.split(',').map(s => s.trim().replace(/^@/, '')).filter(Boolean);
+    if (adm.length === 0) form.append('admins', '');
+    else adm.forEach(x => form.append('admins', x));
+    const r = await fetch('/api/room/meta',
+      { method:'POST', credentials:'same-origin',
+        headers: {'Content-Type':'application/x-www-form-urlencoded'}, body: form })
+      .then(x => x.json()).catch(() => ({ok:false}));
+    if (r.ok) { closeModal(); await pollMessages(true); }
+    else alert(r.error || 'Не удалось');
+  };
+  document.querySelectorAll('#modalRoot [data-kick]').forEach(btn => {
+    btn.onclick = async () => {
+      const target = btn.dataset.kick;
+      if (!confirm('Исключить @' + target + '?')) return;
+      const r = await api('/api/room/kick',
+        { form: { room: state.room, username: target } });
+      if (r.ok) { closeModal(); await pollMessages(true); }
+      else alert(r.error || 'Ошибка');
+    };
+  });
+  const transBtn = $('#rmTransfer');
+  if (transBtn) {
+    transBtn.onclick = async () => {
+      const u = prompt('Новый владелец (@username):');
+      if (!u) return;
+      const r = await api('/api/room/transfer',
+        { form: { room: state.room, new_owner: u.trim().replace(/^@/, '') } });
+      if (r.ok) { closeModal(); await pollMessages(true); }
+      else alert(r.error || 'Ошибка');
+    };
+  }
+  const delBtn = $('#rmDelete');
+  if (delBtn) {
+    delBtn.onclick = async () => {
+      const c = prompt('Введите название комнаты для подтверждения:');
+      if (c === null) return;
+      const r = await api('/api/room/delete',
+        { form: { room: state.room, confirm: c.trim() } });
+      if (r.ok) {
+        closeModal(); await refreshRooms();
+        if (state.rooms.length) await switchRoom(state.rooms[0].name, true);
+        else await switchRoom('general', true);
+      } else alert(r.error || 'Не удалось');
+    };
+  }
+};
+
+// ---------- SIDEBAR TOGGLE ----------
+$('#toggleSidebar').onclick = () => document.body.classList.toggle('sidebar-collapsed');
+
+// ---------- THEME ----------
+if (localStorage.getItem('theme') === 'light') document.body.classList.add('light');
+
+// ---------- INIT ----------
+(async function init() {
+  switchAuthTab('login');
+  try {
+    const r = await fetch('/api/me', { credentials: 'same-origin' });
+    const j = await r.json();
+    if (j.ok) { state.user = j.user; await enterApp(); }
+    else $('#login').style.display = 'flex';
+  } catch { $('#login').style.display = 'flex'; }
+})();
+</script>
+</body>
+</html>
